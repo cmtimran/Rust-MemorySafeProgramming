@@ -1,7 +1,7 @@
 # Student Grade Tracker (Simple & Easy Rust Assignment 1)
 
-**Course**: [Rust: memory safe programming (INMPA9935-21/26f)](https://elearning.unideb.hu/course/view.php?id=13248)  
-**Assignment**: Assignment 1 (Console-only implementation)
+**Course**: [Rust: memory safe programming]
+**Assignment**: Assignment 1
 
 ---
 
@@ -57,4 +57,4 @@ cargo run
 ```bash
 cargo test
 ```
-*(All 5 unit tests pass)*
+ 

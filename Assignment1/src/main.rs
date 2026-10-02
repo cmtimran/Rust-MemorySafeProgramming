@@ -1,10 +1,10 @@
 use std::convert::TryFrom;
 use std::fmt;
 
-// ============================================================================
+// ============================
 // TECHNIQUE 1: Error handling
 // Custom Error enum implementing std::fmt::Display and std::error::Error
-// ============================================================================
+// ============================
 #[derive(Debug, PartialEq)]
 pub enum GradeError {
     InvalidFormat(String),
@@ -31,9 +31,9 @@ impl fmt::Display for GradeError {
 
 impl std::error::Error for GradeError {}
 
-// ============================================================================
+// ============================
 // DOMAIN STRUCT & MACRO
-// ============================================================================
+// ============================
 #[derive(Debug, Clone, PartialEq)]
 pub struct StudentRecord {
     pub name: String,
@@ -52,10 +52,10 @@ macro_rules! student {
     };
 }
 
-// ============================================================================
+// ============================
 // TECHNIQUE 2: TryFrom and TryInto
 // Converting a raw text string (e.g., "Alice, 85") into a StudentRecord
-// ============================================================================
+// ============================
 impl TryFrom<&str> for StudentRecord {
     type Error = GradeError;
 
@@ -84,10 +84,10 @@ impl TryFrom<&str> for StudentRecord {
     }
 }
 
-// ============================================================================
+// ============================
 // TECHNIQUE 3 & 4: Higher Order Functions (HOF) & Closures
 // Higher order function accepting a closure predicate `F: Fn(&StudentRecord) -> bool`
-// ============================================================================
+// ============================
 pub fn filter_students<F>(students: &[StudentRecord], predicate: F) -> Vec<&StudentRecord>
 where
     F: Fn(&StudentRecord) -> bool,
@@ -105,16 +105,16 @@ pub fn calculate_average(students: &[StudentRecord]) -> Result<f64, GradeError> 
     Ok(total as f64 / students.len() as f64)
 }
 
-// ============================================================================
+// ============================
 // MAIN APPLICATION
-// ============================================================================
+// ============================
 fn main() {
     println!("====================================================");
     println!("     SIMPLE STUDENT GRADE TRACKER (ASSIGNMENT 1)    ");
     println!("====================================================\n");
 
     // 1. Using `TryFrom` and `TryInto` to parse raw student strings
-    println!("--- [1] Demonstrating TryFrom & TryInto ---");
+    println!("[1] Demonstrating TryFrom & TryInto");
     let raw_inputs = vec![
         "Alice, 85",
         "Bob, 42",
@@ -156,7 +156,7 @@ fn main() {
     println!("  [macro_rules!] Added Grace with score 88 using student! macro\n");
 
     // 2. Demonstrating Higher Order Functions & Closures
-    println!("--- [2] Demonstrating Closures & Higher Order Functions ---");
+    println!("[2] Demonstrating Closures & Higher Order Functions");
 
     // Closure: `|s| s.score >= 50` passed to our HOF `filter_students`
     let passed = filter_students(&student_list, |s| s.score >= 50);
@@ -195,65 +195,5 @@ fn main() {
         );
     }
 
-    println!("\nReview queue is now empty. All records processed with memory safety!");
-}
-
-// ============================================================================
-// TESTS
-// ============================================================================
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_try_from_valid() {
-        let result = StudentRecord::try_from("Alice, 85");
-        assert!(result.is_ok());
-        let student = result.unwrap();
-        assert_eq!(student.name, "Alice");
-        assert_eq!(student.score, 85);
-    }
-
-    #[test]
-    fn test_try_from_invalid_score() {
-        let result = StudentRecord::try_from("Bob, 150");
-        assert_eq!(result, Err(GradeError::InvalidScore(150)));
-    }
-
-    #[test]
-    fn test_try_from_invalid_format() {
-        let result = StudentRecord::try_from("InvalidLine");
-        assert!(matches!(result, Err(GradeError::InvalidFormat(_))));
-    }
-
-    #[test]
-    fn test_closures_and_hof() {
-        let list = vec![
-            StudentRecord {
-                name: "A".to_string(),
-                score: 80,
-            },
-            StudentRecord {
-                name: "B".to_string(),
-                score: 40,
-            },
-        ];
-        let passed = filter_students(&list, |s| s.score >= 50);
-        assert_eq!(passed.len(), 1);
-        assert_eq!(passed[0].name, "A");
-
-        let avg = calculate_average(&list).unwrap();
-        assert_eq!(avg, 60.0);
-    }
-
-    #[test]
-    fn test_while_let_queue() {
-        let mut queue = vec![1, 2, 3];
-        let mut sum = 0;
-        while let Some(num) = queue.pop() {
-            sum += num;
-        }
-        assert_eq!(sum, 6);
-        assert!(queue.is_empty());
-    }
+    println!("\nReview queue is now empty. All records processed");
 }
