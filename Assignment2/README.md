@@ -38,22 +38,25 @@ This project is the **modular, production-grade graphical evolution of Assignmen
 
 ---
 
-## 🎯 Techniques Included from Course Syllabus
+## 🎯 Techniques Included from Course Syllabus (100% Complete: 8/8 Syllabus Techniques)
 
-Every required Rust technique is fully documented, tested, and actively utilized in both business logic and the interactive interface:
+The assignment requires at least 2 techniques in Assignment 1 and 2 more in Assignment 2 from the official 8-item syllabus list. **This project implements ALL 8 official syllabus techniques** plus advanced production additions:
 
-| # | Technique | Implementation Module | Purpose in Application |
-|---|-----------|-----------------------|------------------------|
-| **1** | **`Custom Error Handling`** | [`src/errors.rs`](src/errors.rs) | Custom `enum GradeError` with `Display`, `std::error::Error`, and `From<io::Error>` for validation and I/O. |
-| **2** | **`Declarative Macros`** | [`src/macros.rs`](src/macros.rs) | `student!(name, score)` and `roster![...]` macros for zero-boilerplate instantiation. |
-| **3** | **`TryFrom & TryInto`** | [`src/models.rs`](src/models.rs) | `TryFrom<&str>` and `TryInto` powering the "Quick Import" GUI feature with validation. |
-| **4** | **`Custom Traits & Polymorphism`** | [`src/traits.rs`](src/traits.rs), [`src/models.rs`](src/models.rs) | `GradeReport` (grades, RGB styling, pass status) and `Exportable` (CSV formatting). |
-| **5** | **`Closures & Higher-Order Functions`** | [`src/analytics.rs`](src/analytics.rs) | `filter_students` taking predicate closures `F: Fn(&StudentRecord) -> bool`, `.fold()` for class average, and iterator combinators. |
-| **6** | **`Pattern Matching (while let & if let)`** | [`src/app.rs`](src/app.rs), [`src/ui/sidebar.rs`](src/ui/sidebar.rs) | Interactive Review Queue demonstrating `if let` (single step) and `while let` (drain queue). |
-| **7** | **`Generics with Trait Bounds`** | [`src/analytics.rs`](src/analytics.rs) | `format_class_summary<T: GradeReport>(records: &[T])` generic formatter. |
-| **8** | **`Memory-Safe File I/O Persistence`** | [`src/storage.rs`](src/storage.rs) | Safe CSV disk storage (`save_to_csv`) and restoration (`load_from_csv`) with error recovery. |
-| **9** | **`Operator Overloading / Natural Ordering`** | [`src/models.rs`](src/models.rs) | `Ord`, `PartialOrd`, `Eq`, `PartialEq` enabling natural score/name ranking comparison. |
-| **10** | **`Modern Hardware-Accelerated GUI`** | [`src/ui/`](src/ui/), [`src/main.rs`](src/main.rs) | Reactive dark-mode dashboard with DX12 backend on Windows. |
+| # | Official Syllabus Technique | Implementation Module | Purpose in Application |
+|---|-----------------------------|-----------------------|------------------------|
+| **1** | **`TryFrom and TryInto`** | [`src/models.rs`](src/models.rs) | Safe parsing of `"Name, Score"` strings into validated `StudentRecord` with error translation. |
+| **2** | **`while let`** | [`src/app.rs`](src/app.rs), [`src/ui/review_view.rs`](src/ui/review_view.rs) | Sequential draining and batch processing of student records in the interactive Review Queue. |
+| **3** | **`Closures`** | [`src/analytics.rs`](src/analytics.rs) | Predicate closures for filtering (`|s| s.is_passed()`) and score accumulation in iterator adapters. |
+| **4** | **`Higher Order Functions`** | [`src/analytics.rs`](src/analytics.rs) | `filter_students<F>` taking generic closure predicates and `.fold(0, |acc, s| acc + s.score)`. |
+| **5** | **`Phantom type parameters`** | [`src/models.rs`](src/models.rs) | `ValidatedStudent<State>` with `Unverified` and `Verified` markers (Zero-cost compile-time Typestate pattern). |
+| **6** | **`macro_rules!`** | [`src/macros.rs`](src/macros.rs) | `student!(name, score)` and `roster![...]` declarative macros for boilerplate-free instantiation. |
+| **7** | **`Error handling`** | [`src/errors.rs`](src/errors.rs) | Custom `GradeError` enum with `Display`, `std::error::Error`, and automatic `From<io::Error>`. |
+| **8** | **`Arc` (Atomically Reference Counted)** | [`src/analytics.rs`](src/analytics.rs) | `ThreadSafeRoster` utilizing `std::sync::Arc` for zero-copy, concurrent data sharing across threads. |
+| **+** | **`Custom Traits & Polymorphism`** | [`src/traits.rs`](src/traits.rs) | `GradeReport` (academic evaluation, RGB color mapping) and `Exportable` (CSV serialization). |
+| **+** | **`Generics with Trait Bounds`** | [`src/analytics.rs`](src/analytics.rs) | `format_class_summary<T: GradeReport>` generic summary formatter. |
+| **+** | **`Operator Overloading & Ordering`** | [`src/models.rs`](src/models.rs) | `Ord`, `PartialOrd`, `Eq`, `PartialEq` enabling natural score/name ranking comparison. |
+| **+** | **`Safe File I/O Persistence`** | [`src/storage.rs`](src/storage.rs) | Reactive disk persistence (`grades.csv`) and native OS file dialogs via `rfd`. |
+| **+** | **`Modern Native GUI`** | [`src/ui/`](src/ui/), [`src/main.rs`](src/main.rs) | Pure-Rust immediate-mode GUI with DirectX 12 acceleration via `eframe` / `egui`. |
 
 ---
 

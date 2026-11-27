@@ -82,3 +82,38 @@ pub fn format_class_summary<T: GradeReport>(records: &[T]) -> String {
     }
     output
 }
+
+// ============================================================================
+// TECHNIQUE: Arc (Atomically Reference Counted Pointer)
+// Enables zero-copy, thread-safe concurrent sharing of class records.
+// ============================================================================
+use std::sync::Arc;
+
+/// Thread-safe class summary snapshot demonstrating Arc.
+/// Allows concurrent worker threads or UI views to read student rosters safely.
+#[derive(Debug, Clone)]
+pub struct ThreadSafeRoster {
+    pub roster: Arc<Vec<StudentRecord>>,
+    pub average: f64,
+}
+
+impl ThreadSafeRoster {
+    /// Creates a new thread-safe roster snapshot wrapped in an Arc pointer
+    pub fn new(students: &[StudentRecord]) -> Result<Self, GradeError> {
+        let average = calculate_average(students)?;
+        Ok(Self {
+            roster: Arc::new(students.to_vec()),
+            average,
+        })
+    }
+
+    /// Clones the internal Arc pointer cheaply (O(1) atomic ref-count increment)
+    pub fn clone_roster_ref(&self) -> Arc<Vec<StudentRecord>> {
+        Arc::clone(&self.roster)
+    }
+
+    /// Returns the active strong reference count of the Arc
+    pub fn ref_count(&self) -> usize {
+        Arc::strong_count(&self.roster)
+    }
+}

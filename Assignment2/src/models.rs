@@ -147,3 +147,57 @@ impl Exportable for StudentRecord {
         format!("{},{}", self.name, self.score)
     }
 }
+
+// ============================================================================
+// TECHNIQUE: Phantom Type Parameters (std::marker::PhantomData)
+// Enforces compile-time Typestate validation without any runtime memory cost.
+// ============================================================================
+use std::marker::PhantomData;
+
+/// Compile-time marker representing an unverified student record
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unverified;
+
+/// Compile-time marker representing a validated student record
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Verified;
+
+/// Student record wrapper demonstrating Phantom Type Parameters.
+/// Tracks validation state at compile time; `size_of::<PhantomData<T>>()` is always 0.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedStudent<State = Verified> {
+    pub name: String,
+    pub score: u32,
+    _state: PhantomData<State>,
+}
+
+impl ValidatedStudent<Unverified> {
+    /// Constructs an unverified student record candidate
+    pub fn new_unverified(name: impl Into<String>, score: u32) -> Self {
+        Self {
+            name: name.into(),
+            score,
+            _state: PhantomData,
+        }
+    }
+
+    /// Validates domain constraints and transitions state from `Unverified` to `Verified`
+    pub fn verify(self) -> Result<ValidatedStudent<Verified>, GradeError> {
+        let record = StudentRecord::new(&self.name, self.score)?;
+        Ok(ValidatedStudent {
+            name: record.name,
+            score: record.score,
+            _state: PhantomData,
+        })
+    }
+}
+
+impl ValidatedStudent<Verified> {
+    /// Converts verified record into a standard `StudentRecord`
+    pub fn into_record(self) -> StudentRecord {
+        StudentRecord {
+            name: self.name,
+            score: self.score,
+        }
+    }
+}

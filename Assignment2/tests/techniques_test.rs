@@ -261,3 +261,57 @@ fn test_operator_comparison_and_ordering() {
     assert_eq!(list[2].name, "Charlie"); // score 70
     assert_eq!(list[3].name, "David"); // score 50
 }
+
+// ============================================================================
+// TECHNIQUE 10: Phantom Type Parameters (std::marker::PhantomData)
+// Compile-time typestate validation pattern
+// ============================================================================
+#[test]
+fn test_phantom_type_parameters_typestate() {
+    use student_grade_gui::{GradeError, ValidatedStudent};
+
+    // Valid candidate transitions from Unverified to Verified state
+    let candidate = ValidatedStudent::new_unverified("Albert Einstein", 99);
+    let verified = candidate.verify().expect("Valid student verification");
+    assert_eq!(verified.name, "Albert Einstein");
+    assert_eq!(verified.score, 99);
+    assert_eq!(verified.into_record().score, 99);
+
+    // Invalid score (> 100) fails verification
+    let invalid_score = ValidatedStudent::new_unverified("Cheater", 105);
+    assert_eq!(invalid_score.verify(), Err(GradeError::InvalidScore(105)));
+
+    // Empty name fails verification
+    let empty_name = ValidatedStudent::new_unverified("", 75);
+    assert!(empty_name.verify().is_err());
+}
+
+// ============================================================================
+// TECHNIQUE 11: Arc (Atomically Reference Counted Pointer)
+// Thread-safe zero-copy data sharing across concurrent threads
+// ============================================================================
+#[test]
+fn test_arc_thread_safe_roster_sharing() {
+    use student_grade_gui::ThreadSafeRoster;
+    use std::thread;
+
+    let students = roster![("Ada Lovelace", 95), ("Charles Babbage", 85)];
+    let shared = ThreadSafeRoster::new(&students).expect("ThreadSafeRoster creation");
+    assert_eq!(shared.average, 90.0);
+    assert_eq!(shared.ref_count(), 1);
+
+    // Clone Arc pointer for cross-thread processing
+    let thread_roster_ref = shared.clone_roster_ref();
+    assert_eq!(shared.ref_count(), 2);
+
+    let handle = thread::spawn(move || {
+        assert_eq!(thread_roster_ref.len(), 2);
+        assert_eq!(thread_roster_ref[0].name, "Ada Lovelace");
+        thread_roster_ref.iter().map(|s| s.score).sum::<u32>()
+    });
+
+    let sum = handle.join().expect("Thread joined successfully");
+    assert_eq!(sum, 180);
+    // After worker thread terminates, ref count drops back to 1
+    assert_eq!(shared.ref_count(), 1);
+}
