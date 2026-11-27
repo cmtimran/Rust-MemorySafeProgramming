@@ -13,10 +13,11 @@
 
 use std::convert::TryInto;
 use student_grade_gui::analytics::{
-    calculate_average, calculate_median, filter_students, find_lowest_performer, find_top_performer,
-    format_class_summary, grade_distribution,
+    calculate_average, calculate_median, calculate_std_deviation, calculate_z_score,
+    filter_students, find_lowest_performer, find_top_performer, format_class_summary,
+    grade_distribution,
 };
-use student_grade_gui::app::StudentTrackerApp;
+use student_grade_gui::app::{FilterMode, SortMode, StudentTrackerApp};
 use student_grade_gui::errors::GradeError;
 use student_grade_gui::models::StudentRecord;
 use student_grade_gui::storage::{load_from_csv, save_to_csv};
@@ -314,4 +315,83 @@ fn test_arc_thread_safe_roster_sharing() {
     assert_eq!(sum, 180);
     // After worker thread terminates, ref count drops back to 1
     assert_eq!(shared.ref_count(), 1);
+}
+
+// ============================================================================
+// TECHNIQUE 12: Advanced Statistical Analysis (Std Deviation & Z-Score)
+// ============================================================================
+#[test]
+fn test_statistical_analysis_std_deviation_and_z_score() {
+    let students = roster![
+        ("Student 1", 70),
+        ("Student 2", 80),
+        ("Student 3", 90)
+    ];
+
+    let avg = calculate_average(&students).expect("Average");
+    assert_eq!(avg, 80.0);
+
+    let std_dev = calculate_std_deviation(&students).expect("Std Dev");
+    // Variance: ((70-80)^2 + (80-80)^2 + (90-80)^2)/3 = (100 + 0 + 100)/3 = 200/3 ≈ 66.6667
+    // Std Dev: sqrt(200/3) ≈ 8.1649658
+    assert!((std_dev - 8.1649658).abs() < 1e-4);
+
+    // Z-Score tests
+    let z_mean = calculate_z_score(80, avg, std_dev);
+    assert_eq!(z_mean, 0.0);
+
+    let z_high = calculate_z_score(90, avg, std_dev);
+    assert!(z_high > 1.2 && z_high < 1.3);
+
+    let z_low = calculate_z_score(70, avg, std_dev);
+    assert!(z_low < -1.2 && z_low > -1.3);
+
+    // Empty list error handling
+    let empty: Vec<StudentRecord> = Vec::new();
+    assert_eq!(calculate_std_deviation(&empty), Err(GradeError::EmptyList));
+}
+
+// ============================================================================
+// TECHNIQUE 13: Interactive Column Sorting & Sample Injection
+// ============================================================================
+#[test]
+fn test_column_sorting_and_sample_injection() {
+    let mut app = StudentTrackerApp::default();
+    let initial_count = app.students.len();
+
+    // Test adding sample student
+    app.add_sample_student();
+    assert_eq!(app.students.len(), initial_count + 1);
+
+    // Test column sorting toggle
+    assert_eq!(app.sort_mode, SortMode::Original);
+
+    // Name sorting toggle
+    app.toggle_sort_column("name");
+    assert_eq!(app.sort_mode, SortMode::NameAsc);
+    app.toggle_sort_column("name");
+    assert_eq!(app.sort_mode, SortMode::NameDesc);
+    app.toggle_sort_column("name");
+    assert_eq!(app.sort_mode, SortMode::NameAsc);
+
+    // Score sorting toggle
+    app.toggle_sort_column("score");
+    assert_eq!(app.sort_mode, SortMode::ScoreDesc);
+    app.toggle_sort_column("score");
+    assert_eq!(app.sort_mode, SortMode::ScoreAsc);
+
+    // Grade sorting toggle
+    app.toggle_sort_column("grade");
+    assert_eq!(app.sort_mode, SortMode::GradeAsc);
+    app.toggle_sort_column("grade");
+    assert_eq!(app.sort_mode, SortMode::GradeDesc);
+
+    // Rank / Reset toggle
+    app.toggle_sort_column("rank");
+    assert_eq!(app.sort_mode, SortMode::Original);
+
+    // Faceted grade filtering test
+    app.filter_mode = FilterMode::Grade('A');
+    let a_students: Vec<_> = app.students.iter().filter(|s| s.letter_grade().starts_with('A')).collect();
+    assert!(!a_students.is_empty());
 }

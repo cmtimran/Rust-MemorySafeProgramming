@@ -42,6 +42,31 @@ pub fn calculate_median(students: &[StudentRecord]) -> Result<f64, GradeError> {
     }
 }
 
+/// Computes class population standard deviation using mean and closure accumulator in `.fold()`.
+pub fn calculate_std_deviation(students: &[StudentRecord]) -> Result<f64, GradeError> {
+    if students.is_empty() {
+        return Err(GradeError::EmptyList);
+    }
+    let mean = calculate_average(students)?;
+    let variance: f64 = students
+        .iter()
+        .fold(0.0, |acc, s| {
+            let diff = s.score as f64 - mean;
+            acc + (diff * diff)
+        })
+        / students.len() as f64;
+    Ok(variance.sqrt())
+}
+
+/// Calculates Z-score (standard score) for an individual student relative to class distribution.
+pub fn calculate_z_score(score: u32, mean: f64, std_dev: f64) -> f64 {
+    if std_dev < 1e-6 {
+        0.0
+    } else {
+        (score as f64 - mean) / std_dev
+    }
+}
+
 /// Computes frequency count for each letter grade: [A, B, C, D, E, F].
 pub fn grade_distribution(students: &[StudentRecord]) -> [usize; 6] {
     let mut distribution = [0usize; 6];

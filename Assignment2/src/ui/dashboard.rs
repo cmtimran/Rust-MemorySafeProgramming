@@ -2,8 +2,8 @@
 //! Styled with Modern Linear / macOS desktop aesthetic with full-width responsive layout.
 
 use crate::analytics::{
-    calculate_average, calculate_median, filter_students, find_lowest_performer, find_top_performer,
-    grade_distribution,
+    calculate_average, calculate_median, calculate_std_deviation, calculate_z_score,
+    filter_students, find_lowest_performer, find_top_performer, grade_distribution,
 };
 use crate::app::{FilterMode, SortMode, StudentTrackerApp};
 use crate::models::StudentRecord;
@@ -147,7 +147,47 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.add_space(6.0);
                                 let dist = grade_distribution(&app.students);
-                                ui.label(RichText::new(format!("A:{} B:{} C:{} D:{} E:{} F:{}", dist[0], dist[1], dist[2], dist[3], dist[4], dist[5])).size(10.5).color(text_muted(dark)));
+                                let grades = [('F', dist[5]), ('E', dist[4]), ('D', dist[3]), ('C', dist[2]), ('B', dist[1]), ('A', dist[0])];
+                                for (g, count) in grades {
+                                    let is_active = app.filter_mode == FilterMode::Grade(g);
+                                    let pill_text = RichText::new(format!("{g}:{count}"))
+                                        .size(10.0)
+                                        .strong()
+                                        .color(if is_active {
+                                            Color32::WHITE
+                                        } else if dark {
+                                            Color32::from_rgb(226, 232, 240)
+                                        } else {
+                                            Color32::from_rgb(71, 85, 105)
+                                        });
+                                    let pill_btn = egui::Button::new(pill_text)
+                                        .fill(if is_active {
+                                            Color32::from_rgb(79, 70, 229)
+                                        } else if dark {
+                                            Color32::from_rgb(38, 35, 30)
+                                        } else {
+                                            Color32::from_rgb(254, 249, 195)
+                                        })
+                                        .stroke(egui::Stroke::new(
+                                            1.0,
+                                            if is_active {
+                                                Color32::from_rgb(99, 102, 241)
+                                            } else if dark {
+                                                Color32::from_rgb(120, 85, 25)
+                                            } else {
+                                                Color32::from_rgb(250, 204, 21)
+                                            },
+                                        ))
+                                        .corner_radius(CornerRadius::same(4));
+
+                                    if ui.add(pill_btn).on_hover_text(format!("Filter by Grade {g} (click to toggle)")).clicked() {
+                                        if is_active {
+                                            app.filter_mode = FilterMode::All;
+                                        } else {
+                                            app.filter_mode = FilterMode::Grade(g);
+                                        }
+                                    }
+                                }
                                 ui.label(RichText::new("Distribution:").size(10.5).color(text_muted(dark)));
                             });
                         });
@@ -164,8 +204,10 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                 ui.horizontal(|ui| {
                     // Left side: Quick Add Form
                     ui.label(RichText::new("➕").size(13.0));
-                    ui.add_sized([135.0, 22.0], egui::TextEdit::singleline(&mut app.new_name).hint_text("Student Name"));
-                    ui.add_sized([90.0, 22.0], egui::Slider::new(&mut app.new_score, 0..=100).text("pts"));
+                    let name_resp = ui.add_sized([125.0, 22.0], egui::TextEdit::singleline(&mut app.new_name).hint_text("Student Name"));
+                    ui.add_sized([85.0, 22.0], egui::Slider::new(&mut app.new_score, 0..=100).text("pts"));
+
+                    let enter_pressed = name_resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 
                     let add_btn = egui::Button::new(
                         RichText::new("Add").size(11.0).strong().color(Color32::WHITE),
@@ -173,7 +215,7 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                     .fill(Color32::from_rgb(79, 70, 229))
                     .stroke(egui::Stroke::new(1.0, Color32::from_rgb(99, 102, 241)));
 
-                    if ui.add(add_btn).clicked() {
+                    if ui.add(add_btn).clicked() || enter_pressed {
                         match app.add_student(&app.new_name.clone(), app.new_score) {
                             Ok(()) => {
                                 let name = app.new_name.trim().to_string();
@@ -186,6 +228,17 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                         }
                     }
 
+                    // Sample Scientist button
+                    let sample_btn = egui::Button::new(
+                        RichText::new("🎲 Sample").size(10.5).color(text_secondary(dark)),
+                    )
+                    .fill(if dark { Color32::from_rgb(30, 41, 59) } else { Color32::from_rgb(241, 245, 249) })
+                    .stroke(egui::Stroke::new(1.0, if dark { Color32::from_rgb(71, 85, 105) } else { Color32::from_rgb(203, 213, 225) }));
+
+                    if ui.add(sample_btn).on_hover_text("Add random sample scientist for quick testing").clicked() {
+                        app.add_sample_student();
+                    }
+
                     // Right side: Search, Filter chips, and Sort dropdown
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(6.0);
@@ -196,12 +249,18 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                                 SortMode::ScoreDesc => "Score: High to Low",
                                 SortMode::ScoreAsc => "Score: Low to High",
                                 SortMode::NameAsc => "Name: A to Z",
+                                SortMode::NameDesc => "Name: Z to A",
+                                SortMode::GradeAsc => "Grade: A to F",
+                                SortMode::GradeDesc => "Grade: F to A",
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(&mut app.sort_mode, SortMode::Original, "Original Order");
                                 ui.selectable_value(&mut app.sort_mode, SortMode::ScoreDesc, "Score: High to Low");
                                 ui.selectable_value(&mut app.sort_mode, SortMode::ScoreAsc, "Score: Low to High");
                                 ui.selectable_value(&mut app.sort_mode, SortMode::NameAsc, "Name: A to Z");
+                                ui.selectable_value(&mut app.sort_mode, SortMode::NameDesc, "Name: Z to A");
+                                ui.selectable_value(&mut app.sort_mode, SortMode::GradeAsc, "Grade: A to F");
+                                ui.selectable_value(&mut app.sort_mode, SortMode::GradeDesc, "Grade: F to A");
                             });
                         ui.label(RichText::new("Sort:").size(11.0).color(text_secondary(dark)));
 
@@ -212,10 +271,19 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                         ui.selectable_value(&mut app.filter_mode, FilterMode::Passed, format!("Passed ({passed_count})"));
                         ui.selectable_value(&mut app.filter_mode, FilterMode::All, format!("All ({total_count})"));
 
+                        if let FilterMode::Grade(g) = app.filter_mode {
+                            ui.selectable_value(&mut app.filter_mode, FilterMode::Grade(g), format!("Grade {g}"));
+                        }
+
                         ui.separator();
 
-                        // Search box
-                        ui.add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut app.search_query).hint_text("Filter records..."));
+                        // Search box with Clear button
+                        if !app.search_query.is_empty() {
+                            if ui.add(egui::Button::new(RichText::new("✖").size(10.0).color(text_muted(dark))).frame(false)).on_hover_text("Clear search filter").clicked() {
+                                app.search_query.clear();
+                            }
+                        }
+                        ui.add_sized([125.0, 22.0], egui::TextEdit::singleline(&mut app.search_query).hint_text("Filter records..."));
                         ui.label(RichText::new("🔍").size(12.0));
                     });
                 });
@@ -239,6 +307,7 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                             FilterMode::All => true,
                             FilterMode::Passed => s.is_passed(),
                             FilterMode::Failed => !s.is_passed(),
+                            FilterMode::Grade(target) => s.letter_grade().starts_with(target),
                         };
                         let match_query = query.is_empty() || s.name.to_lowercase().contains(&query);
                         match_filter && match_query
@@ -250,8 +319,14 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                     SortMode::Original => {}
                     SortMode::ScoreDesc => filtered.sort_by(|a, b| b.1.score.cmp(&a.1.score)),
                     SortMode::ScoreAsc => filtered.sort_by(|a, b| a.1.score.cmp(&b.1.score)),
-                    SortMode::NameAsc => filtered.sort_by(|a, b| a.1.name.cmp(&b.1.name)),
+                    SortMode::NameAsc => filtered.sort_by(|a, b| a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase())),
+                    SortMode::NameDesc => filtered.sort_by(|a, b| b.1.name.to_lowercase().cmp(&a.1.name.to_lowercase())),
+                    SortMode::GradeAsc => filtered.sort_by(|a, b| a.1.letter_grade().cmp(b.1.letter_grade())),
+                    SortMode::GradeDesc => filtered.sort_by(|a, b| b.1.letter_grade().cmp(a.1.letter_grade())),
                 }
+
+                let class_avg = calculate_average(&app.students).unwrap_or(0.0);
+                let class_std_dev = calculate_std_deviation(&app.students).unwrap_or(0.0);
 
                 let mut start_edit_idx = None;
                 let mut remove_index = None;
@@ -288,26 +363,63 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                                 .spacing([14.0, 7.0])
                                 .striped(true)
                                 .show(ui, |ui| {
-                                    // Table Header Row
+                                    // Table Header Row with Interactive Clickable Sorting
                                     ui.allocate_ui_with_layout(egui::vec2(col_rank_w, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(col_rank_w);
                                         ui.set_max_width(col_rank_w);
-                                        ui.strong(RichText::new("RANK").size(10.5).color(text_muted(dark)));
+                                        let rank_btn = egui::Button::new(
+                                            RichText::new(if app.sort_mode == SortMode::Original { "RANK •" } else { "RANK" })
+                                                .size(10.5)
+                                                .color(text_muted(dark)),
+                                        ).frame(false);
+                                        if ui.add(rank_btn).on_hover_text("Click to reset to original order").clicked() {
+                                            app.toggle_sort_column("rank");
+                                        }
                                     });
                                     ui.allocate_ui_with_layout(egui::vec2(col_name_w, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(col_name_w);
                                         ui.set_max_width(col_name_w);
-                                        ui.strong(RichText::new("STUDENT NAME").size(10.5).color(text_primary(dark)));
+                                        let name_icon = match app.sort_mode {
+                                            SortMode::NameAsc => " ▲",
+                                            SortMode::NameDesc => " ▼",
+                                            _ => " ↕",
+                                        };
+                                        let name_btn = egui::Button::new(
+                                            RichText::new(format!("STUDENT NAME{name_icon}")).size(10.5).strong().color(text_primary(dark)),
+                                        ).frame(false);
+                                        if ui.add(name_btn).on_hover_text("Click to toggle sort A-Z / Z-A").clicked() {
+                                            app.toggle_sort_column("name");
+                                        }
                                     });
                                     ui.allocate_ui_with_layout(egui::vec2(col_score_w, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(col_score_w);
                                         ui.set_max_width(col_score_w);
-                                        ui.strong(RichText::new("SCORE").size(10.5).color(text_primary(dark)));
+                                        let score_icon = match app.sort_mode {
+                                            SortMode::ScoreDesc => " ▼",
+                                            SortMode::ScoreAsc => " ▲",
+                                            _ => " ↕",
+                                        };
+                                        let score_btn = egui::Button::new(
+                                            RichText::new(format!("SCORE{score_icon}")).size(10.5).strong().color(text_primary(dark)),
+                                        ).frame(false);
+                                        if ui.add(score_btn).on_hover_text("Click to toggle sort High-to-Low / Low-to-High").clicked() {
+                                            app.toggle_sort_column("score");
+                                        }
                                     });
                                     ui.allocate_ui_with_layout(egui::vec2(col_grade_w, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(col_grade_w);
                                         ui.set_max_width(col_grade_w);
-                                        ui.strong(RichText::new("LETTER GRADE").size(10.5).color(text_primary(dark)));
+                                        let grade_icon = match app.sort_mode {
+                                            SortMode::GradeAsc => " ▲",
+                                            SortMode::GradeDesc => " ▼",
+                                            _ => " ↕",
+                                        };
+                                        let grade_btn = egui::Button::new(
+                                            RichText::new(format!("LETTER GRADE{grade_icon}")).size(10.5).strong().color(text_primary(dark)),
+                                        ).frame(false);
+                                        if ui.add(grade_btn).on_hover_text("Click to toggle sort Grade A-F / F-A").clicked() {
+                                            app.toggle_sort_column("grade");
+                                        }
                                     });
                                     ui.allocate_ui_with_layout(egui::vec2(col_status_w, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                         ui.set_min_width(col_status_w);
@@ -430,12 +542,33 @@ pub fn render_dashboard(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                                                 ui.label(RichText::new(&student.name).strong().size(13.0).color(text_primary(dark)));
                                             });
 
-                                            // Column 3: Score + Progress Bar
+                                            // Column 3: Score + Progress Bar with Statistical Distribution Tooltip
                                             ui.allocate_ui_with_layout(egui::vec2(col_score_w, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                                 ui.set_min_width(col_score_w);
                                                 ui.set_max_width(col_score_w);
                                                 ui.horizontal(|ui| {
-                                                    ui.label(RichText::new(format!("{}/100", student.score)).strong().color(text_primary(dark)));
+                                                    let delta = student.score as f64 - class_avg;
+                                                    let delta_str = if delta >= 0.0 {
+                                                        format!("+{:.1}", delta)
+                                                    } else {
+                                                        format!("{:.1}", delta)
+                                                    };
+                                                    let z = calculate_z_score(student.score, class_avg, class_std_dev);
+
+                                                    let score_label = ui.label(RichText::new(format!("{}/100", student.score)).strong().color(text_primary(dark)));
+                                                    score_label.on_hover_ui(|ui| {
+                                                        ui.heading(RichText::new("📊 Statistical Distribution").size(11.5).strong());
+                                                        ui.add_space(2.0);
+                                                        ui.label(format!("Student Score: {} pts", student.score));
+                                                        ui.label(format!("Class Average: {:.1} pts (Delta: {} pts)", class_avg, delta_str));
+                                                        ui.label(format!("Std Deviation (σ): {:.2}", class_std_dev));
+                                                        ui.label(
+                                                            RichText::new(format!("Z-Score: {:.2} σ", z))
+                                                                .strong()
+                                                                .color(if z >= 0.0 { Color32::from_rgb(34, 197, 94) } else { Color32::from_rgb(239, 68, 68) }),
+                                                        );
+                                                    });
+
                                                     let fraction = (student.score as f32 / 100.0).clamp(0.0, 1.0);
                                                     let bar_w = (col_score_w - 75.0).max(60.0);
                                                     ui.add(egui::ProgressBar::new(fraction).fill(student.grade_color()).desired_width(bar_w).desired_height(4.0));

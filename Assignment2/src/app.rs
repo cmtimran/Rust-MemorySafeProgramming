@@ -27,6 +27,7 @@ pub enum FilterMode {
     All,
     Passed,
     Failed,
+    Grade(char),
 }
 
 /// Sorting options for the student table
@@ -36,6 +37,9 @@ pub enum SortMode {
     ScoreDesc,
     ScoreAsc,
     NameAsc,
+    NameDesc,
+    GradeAsc,
+    GradeDesc,
 }
 
 /// Central application state managed across frames by egui
@@ -220,6 +224,42 @@ impl StudentTrackerApp {
             }
             self.status_message = Some((format!("Removed student '{}'", removed.name), false));
         }
+    }
+
+    /// Toggles sorting order on a specific column header
+    pub fn toggle_sort_column(&mut self, col: &str) {
+        self.sort_mode = match (col, self.sort_mode) {
+            ("rank", SortMode::Original) => SortMode::ScoreDesc,
+            ("rank", _) => SortMode::Original,
+
+            ("name", SortMode::NameAsc) => SortMode::NameDesc,
+            ("name", _) => SortMode::NameAsc,
+
+            ("score", SortMode::ScoreDesc) => SortMode::ScoreAsc,
+            ("score", _) => SortMode::ScoreDesc,
+
+            ("grade", SortMode::GradeAsc) => SortMode::GradeDesc,
+            ("grade", _) => SortMode::GradeAsc,
+
+            _ => SortMode::Original,
+        };
+    }
+
+    /// Automatically populates and adds a notable historical scientist for quick testing
+    pub fn add_sample_student(&mut self) {
+        let samples = [
+            ("Nikola Tesla", 95),
+            ("Ada Lovelace", 98),
+            ("Alan Turing", 92),
+            ("Marie Curie", 96),
+            ("Richard Feynman", 89),
+            ("Katherine Johnson", 94),
+            ("Carl Sagan", 88),
+            ("Isaac Newton", 91),
+        ];
+        let next_sample = samples[self.students.len() % samples.len()];
+        let _ = self.add_student(next_sample.0, next_sample.1);
+        self.status_message = Some((format!("Added sample student '{}' ({} pts)!", next_sample.0, next_sample.1), false));
     }
 
     /// Pattern matching demonstration 1: `if let` for single-step queue inspection.

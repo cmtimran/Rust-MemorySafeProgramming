@@ -22,7 +22,10 @@ pub mod traits;
 pub mod ui;
 
 // Re-exports for ergonomic usage
-pub use analytics::{calculate_average, calculate_median, filter_students, grade_distribution, ThreadSafeRoster};
+pub use analytics::{
+    calculate_average, calculate_median, calculate_std_deviation, calculate_z_score,
+    filter_students, grade_distribution, ThreadSafeRoster,
+};
 pub use app::StudentTrackerApp;
 pub use errors::GradeError;
 pub use models::{StudentRecord, Unverified, ValidatedStudent, Verified};
