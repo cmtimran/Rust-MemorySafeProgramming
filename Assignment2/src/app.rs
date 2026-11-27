@@ -60,6 +60,10 @@ pub struct StudentTrackerApp {
     pub sort_mode: SortMode,
     /// Review queue demonstrating pattern matching
     pub review_queue: Vec<StudentRecord>,
+    /// History of evaluated students enabling bidirectional navigation / undo
+    pub review_history: Vec<StudentRecord>,
+    /// Total count of students when queue was populated, for progress tracking
+    pub review_total_count: usize,
     /// Activity audit log entries for review queue
     pub review_log: Vec<String>,
     /// Status message banner: (text, is_error)
@@ -128,6 +132,8 @@ impl Default for StudentTrackerApp {
             filter_mode: FilterMode::All,
             sort_mode: SortMode::Original,
             review_queue: Vec::new(),
+            review_history: Vec::new(),
+            review_total_count: 0,
             review_log: vec![init_msg],
             status_message: None,
             persistence_message: None,
@@ -159,6 +165,9 @@ impl StudentTrackerApp {
         self.students = default_students;
         self.editing_idx = None;
         self.edit_name.clear();
+        self.review_queue.clear();
+        self.review_history.clear();
+        self.review_total_count = 0;
         self.dark_mode = cur_theme;
         self.active_tab = cur_tab;
         self.status_message = Some(("Reset to default roster and synced 'grades.csv'.".to_string(), false));
@@ -262,6 +271,21 @@ impl StudentTrackerApp {
         self.status_message = Some((format!("Added sample student '{}' ({} pts)!", next_sample.0, next_sample.1), false));
     }
 
+    /// Populates the review queue with all roster students or only failing students
+    pub fn populate_review_queue(&mut self, only_failing: bool) {
+        let students_to_load: Vec<StudentRecord> = if only_failing {
+            self.students.iter().filter(|s| !s.is_passed()).cloned().collect()
+        } else {
+            self.students.clone()
+        };
+        let count = students_to_load.len();
+        self.review_queue = students_to_load;
+        self.review_history.clear();
+        self.review_total_count = count;
+        let desc = if only_failing { "failing students (< 50 pts)" } else { "students" };
+        self.review_log.push(format!("Loaded {count} {desc} into review queue."));
+    }
+
     /// Pattern matching demonstration 1: `if let` for single-step queue inspection.
     pub fn step_review_queue(&mut self) {
         if let Some(student) = self.review_queue.pop() {
@@ -273,8 +297,24 @@ impl StudentTrackerApp {
                 student.letter_grade(),
                 status
             ));
+            self.review_history.push(student);
         } else {
             self.review_log.push("Queue is already empty!".to_string());
+        }
+    }
+
+    /// Pattern matching demonstration 1b: `if let` for popping from history stack back onto review queue (Undo).
+    pub fn previous_review_student(&mut self) {
+        if let Some(prev) = self.review_history.pop() {
+            let name = prev.name.clone();
+            let score = prev.score;
+            self.review_queue.push(prev);
+            self.review_log.push(format!(
+                "[↩ Re-queued] Restored student '{}' ({} pts) back to queue.",
+                name, score
+            ));
+        } else {
+            self.review_log.push("No previous student in review history to restore.".to_string());
         }
     }
 
@@ -290,6 +330,7 @@ impl StudentTrackerApp {
                 student.letter_grade(),
                 student.score
             ));
+            self.review_history.push(student);
         }
         self.review_log.push(format!("Finished draining queue: {} items processed.", processed_count));
     }

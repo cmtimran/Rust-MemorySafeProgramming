@@ -143,10 +143,18 @@ pub fn render_data_hub(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                             .and_then(|n| n.to_str())
                             .unwrap_or("grades.csv");
 
+                        let file_size_str = std::fs::metadata(&app.storage_path)
+                            .map(|m| format!("{} bytes", m.len()))
+                            .unwrap_or_else(|_| "synced".to_string());
+
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("Active File:").size(11.0).color(text_muted(dark)));
                             ui.label(RichText::new(file_name).size(11.0).strong().color(text_secondary(dark)))
                                 .on_hover_text(&app.storage_path);
+                            ui.label(RichText::new("•").size(11.0).color(text_muted(dark)));
+                            ui.label(RichText::new(format!("{} records", app.students.len())).size(10.5).color(text_muted(dark)));
+                            ui.label(RichText::new("•").size(11.0).color(text_muted(dark)));
+                            ui.label(RichText::new(file_size_str).size(10.5).color(text_muted(dark)));
                         });
 
                         // Direct In-Card Feedback Message (Compact single-line badge)
@@ -182,6 +190,8 @@ pub fn render_data_hub(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                     ui.set_min_width(ui.available_width());
                     card_frame(dark).show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
+                        let summary_text = format_class_summary(&app.students);
+
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("📜").size(15.0));
                             ui.heading(
@@ -190,6 +200,19 @@ pub fn render_data_hub(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                                     .strong()
                                     .color(text_primary(dark)),
                             );
+
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let copy_btn = egui::Button::new(
+                                    RichText::new("📋 Copy Report").size(10.5).color(text_primary(dark)),
+                                )
+                                .fill(if dark { Color32::from_rgb(30, 41, 59) } else { Color32::from_rgb(241, 245, 249) })
+                                .stroke(egui::Stroke::new(1.0, if dark { Color32::from_rgb(71, 85, 105) } else { Color32::from_rgb(203, 213, 225) }));
+
+                                if ui.add(copy_btn).on_hover_text("Copy formatted academic report to clipboard").clicked() {
+                                    ui.ctx().copy_text(summary_text.clone());
+                                    app.status_message = Some(("Copied academic summary report to clipboard!".to_string(), false));
+                                }
+                            });
                         });
                         ui.label(
                             RichText::new("Demonstrates Technique 7: Generics with Trait Bounds (format_class_summary<T: GradeReport>)")
@@ -198,7 +221,6 @@ pub fn render_data_hub(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                         );
 
                         ui.add_space(6.0);
-                        let summary_text = format_class_summary(&app.students);
 
                         console_frame(dark).show(ui, |ui| {
                             egui::ScrollArea::vertical()

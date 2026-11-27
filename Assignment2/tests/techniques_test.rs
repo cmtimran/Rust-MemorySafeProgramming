@@ -176,22 +176,42 @@ fn test_hof_and_closures() {
 }
 
 // ============================================================================
-// TECHNIQUE 6: Pattern Matching (while let & if let)
+// TECHNIQUE 6: Pattern Matching (while let & if let) & Bidirectional Navigation
 // ============================================================================
 #[test]
 fn test_pattern_matching_review_queue() {
     let mut app = StudentTrackerApp::default();
     app.review_queue = roster![("Alice", 90), ("Bob", 40)];
 
-    // Test `if let` single step
+    // Test `if let` single step forward (pops Bob)
     app.step_review_queue();
     assert_eq!(app.review_queue.len(), 1);
+    assert_eq!(app.review_history.len(), 1);
+    assert_eq!(app.review_history.last().unwrap().name, "Bob");
     assert!(app.review_log.last().unwrap().contains("Bob"));
+
+    // Test `if let` previous / undo step (restores Bob back to queue)
+    app.previous_review_student();
+    assert_eq!(app.review_queue.len(), 2);
+    assert_eq!(app.review_history.len(), 0);
+    assert!(app.review_log.last().unwrap().contains("Restored student 'Bob'"));
+
+    // Re-step Bob forward
+    app.step_review_queue();
+    assert_eq!(app.review_queue.len(), 1);
 
     // Test `while let` drain batch
     app.drain_review_queue();
     assert!(app.review_queue.is_empty());
+    assert_eq!(app.review_history.len(), 2);
     assert!(app.review_log.last().unwrap().contains("Finished draining"));
+
+    // Test targeted failing queue loading (filter only < 50 pts)
+    app.students = roster![("Pass1", 90), ("Fail1", 40), ("Pass2", 70), ("Fail2", 30)];
+    app.populate_review_queue(true);
+    assert_eq!(app.review_queue.len(), 2);
+    assert_eq!(app.review_queue[0].name, "Fail1");
+    assert_eq!(app.review_queue[1].name, "Fail2");
 }
 
 // ============================================================================
