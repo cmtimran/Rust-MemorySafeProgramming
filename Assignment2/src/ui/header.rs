@@ -21,16 +21,24 @@ pub fn render_header(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                             .color(text_primary(dark)),
                     );
                     egui::Frame::NONE
-                        .fill(if dark { Color32::from_rgb(49, 46, 129) } else { Color32::from_rgb(238, 242, 255) })
+                        .fill(if dark {
+                            Color32::from_rgb(49, 46, 129)
+                        } else {
+                            Color32::from_rgb(238, 242, 255)
+                        })
                         .stroke(egui::Stroke::new(1.0, Color32::from_rgb(99, 102, 241)))
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(egui::Margin::symmetric(7, 2))
                         .show(ui, |ui| {
                             ui.label(
-                                RichText::new("Assignment 2")
+                                RichText::new("Assignment 2 | Hossain Md Imran - M07JVN")
                                     .size(10.5)
                                     .strong()
-                                    .color(if dark { Color32::from_rgb(199, 210, 254) } else { Color32::from_rgb(67, 56, 202) }),
+                                    .color(if dark {
+                                        Color32::from_rgb(199, 210, 254)
+                                    } else {
+                                        Color32::from_rgb(67, 56, 202)
+                                    }),
                             );
                         });
                 });
@@ -71,14 +79,25 @@ pub fn render_header(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
 
                 if ui.add(reset_btn).clicked() {
                     app.reset_defaults();
-                    app.status_message = Some(("Default dataset restored successfully.".to_string(), false));
+                    app.status_message =
+                        Some(("Default dataset restored successfully.".to_string(), false));
                 }
 
                 // Theme Toggle Button (Light Mode vs Dark Mode)
                 let (theme_icon, theme_label, theme_bg, theme_fg) = if dark {
-                    ("☀️", "Light Mode", Color32::from_rgb(245, 158, 11), Color32::from_rgb(15, 23, 42))
+                    (
+                        "☀️",
+                        "Light Mode",
+                        Color32::from_rgb(245, 158, 11),
+                        Color32::from_rgb(15, 23, 42),
+                    )
                 } else {
-                    ("🌙", "Dark Mode", Color32::from_rgb(15, 23, 42), Color32::WHITE)
+                    (
+                        "🌙",
+                        "Dark Mode",
+                        Color32::from_rgb(15, 23, 42),
+                        Color32::WHITE,
+                    )
                 };
 
                 let theme_btn = egui::Button::new(
@@ -131,15 +150,10 @@ pub fn render_header(app: &mut StudentTrackerApp, ui: &mut egui::Ui) {
                     )
                 };
 
-                let tab_btn = egui::Button::new(
-                    RichText::new(label)
-                        .size(11.5)
-                        .strong()
-                        .color(fg),
-                )
-                .fill(bg)
-                .stroke(stroke)
-                .corner_radius(CornerRadius::same(6));
+                let tab_btn = egui::Button::new(RichText::new(label).size(11.5).strong().color(fg))
+                    .fill(bg)
+                    .stroke(stroke)
+                    .corner_radius(CornerRadius::same(6));
 
                 if ui.add(tab_btn).clicked() {
                     app.active_tab = tab;
